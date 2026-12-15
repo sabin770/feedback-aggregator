@@ -1,0 +1,50 @@
+<feedback>
+  <entry>
+    <question>How do I export my data to CSV?</question>
+    <source>email</source>
+  </entry>
+  <entry>
+    <question>How do I export my data to csv</question>
+    <source>support ticket</source>
+  </entry>
+  <entry>
+    <question>Can you add a way to export to CSV?</question>
+    <source>app store review</source>
+  </entry>
+  <entry>
+    <question>Dark mode would be great</question>
+    <source>app store review</source>
+  </entry>
+  <entry>
+    <question>Please add dark mode</question>
+    <source>twitter</source>
+  </entry>
+  <entry>
+    <question>Please add dark mode!</question>
+    <source>support ticket</source>
+  </entry>
+  <entry>
+    <question>Please add dark mode.</question>
+    <source>app store review</source>
+  </entry>
+  <entry>
+    <question>The app crashes when I upload a large file</question>
+    <source>support ticket</source>
+  </entry>
+  <entry>
+    <question>App crashes on large file upload</question>
+    <source>app store review</source>
+  </entry>
+  <entry>
+    <question>Is there a way to invite teammates?</question>
+    <source>email</source>
+  </entry>
+  <entry>
+    <question>Can multiple people use one account?</question>
+    <source>support ticket</source>
+  </entry>
+  <entry>
+    <question>Loading the dashboard takes too long</question>
+    <source>app store review</source>
+  </entry>
+</feedback>

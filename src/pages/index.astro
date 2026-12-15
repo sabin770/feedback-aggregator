@@ -1,0 +1,179 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Submit feedback" active="submit">
+  <h1>Submit feedback</h1>
+  <p>
+    Point this at an XML file of feedback entries, either one you host
+    yourself or one you upload directly. Each entry becomes part of the
+    aggregated view developers check before the next release.
+  </p>
+
+  <form id="feedback-form" class="panel" novalidate>
+    <fieldset
+      style="border: none; padding: 0; margin: 0 0 24px;"
+    >
+      <legend style="font-weight: 600; margin-bottom: 8px;">Where is the file?</legend>
+      <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin-right: 24px;">
+        <input type="radio" name="mode" value="url" checked />
+        Link to a hosted file
+      </label>
+      <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 400;">
+        <input type="radio" name="mode" value="file" />
+        Upload a file
+      </label>
+    </fieldset>
+
+    <div class="field" id="url-field">
+      <label for="xml-url">XML file URL</label>
+      <input type="url" id="xml-url" name="xml-url" placeholder="https://example.com/feedback.xml" />
+      <p class="hint">We'll fetch this URL and read it as XML. It must respond within a few seconds.</p>
+    </div>
+
+    <div class="field" id="file-field" hidden>
+      <label for="xml-file">XML file</label>
+      <input type="file" id="xml-file" name="xml-file" accept=".xml,text/xml" />
+      <p class="hint">Up to 1 MB.</p>
+    </div>
+
+    <div id="form-error" class="state-message is-error" role="alert" hidden></div>
+    <p id="form-loading" class="loading-indicator" hidden>Submitting…</p>
+
+    <button type="submit" id="submit-button">Submit feedback</button>
+  </form>
+
+  <div id="form-success" class="receipt" hidden style="margin-top: 24px;">
+    <h2 style="margin-bottom: 0;">Feedback received</h2>
+    <dl>
+      <dt>Receipt ID</dt>
+      <dd id="success-id"></dd>
+      <dt>Entries recorded</dt>
+      <dd id="success-count"></dd>
+      <dt>Received at</dt>
+      <dd id="success-time"></dd>
+    </dl>
+    <p style="margin-top: 16px;">
+      <a class="button" href="/summary">View the aggregated results</a>
+    </p>
+  </div>
+
+  <section style="margin-top: 40px;">
+    <h2>Expected file format</h2>
+    <p>Each entry needs at least a question. Source is optional.</p>
+    <pre class="panel" style="overflow-x: auto; font-size: 14px;"><code>&lt;feedback&gt;
+  &lt;entry&gt;
+    &lt;question&gt;How do I export my data to CSV?&lt;/question&gt;
+    &lt;source&gt;email&lt;/source&gt;
+  &lt;/entry&gt;
+&lt;/feedback&gt;</code></pre>
+  </section>
+
+  <script>
+    const form = document.getElementById('feedback-form');
+    const urlField = document.getElementById('url-field');
+    const fileField = document.getElementById('file-field');
+    const urlInput = document.getElementById('xml-url');
+    const fileInput = document.getElementById('xml-file');
+    const errorBox = document.getElementById('form-error');
+    const loading = document.getElementById('form-loading');
+    const submitButton = document.getElementById('submit-button');
+    const successBox = document.getElementById('form-success');
+
+    for (const radio of form.querySelectorAll('input[name="mode"]')) {
+      radio.addEventListener('change', () => {
+        const isUrl = form.mode.value === 'url';
+        urlField.hidden = !isUrl;
+        fileField.hidden = isUrl;
+        clearError();
+      });
+    }
+
+    function clearError() {
+      errorBox.hidden = true;
+      errorBox.textContent = '';
+    }
+
+    function showError(message) {
+      errorBox.hidden = false;
+      errorBox.textContent = message;
+    }
+
+    function setLoading(isLoading) {
+      loading.hidden = !isLoading;
+      submitButton.disabled = isLoading;
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(new Error('Could not read the selected file.'));
+        reader.readAsText(file);
+      });
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError();
+      successBox.hidden = true;
+
+      const mode = form.mode.value;
+      let payload;
+
+      if (mode === 'url') {
+        const url = urlInput.value.trim();
+        if (!url) {
+          showError('Enter the URL of your XML file.');
+          return;
+        }
+        payload = { url };
+      } else {
+        const file = fileInput.files?.[0];
+        if (!file) {
+          showError('Choose a file to upload.');
+          return;
+        }
+        if (file.size > 1024 * 1024) {
+          showError('That file is larger than the 1 MB limit.');
+          return;
+        }
+        try {
+          payload = { xml: await readFileAsText(file) };
+        } catch (err) {
+          showError(err.message);
+          return;
+        }
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data?.error?.message ?? 'The submission could not be processed.');
+          return;
+        }
+
+        document.getElementById('success-id').textContent = data.id;
+        document.getElementById('success-count').textContent = data.entryCount;
+        document.getElementById('success-time').textContent = new Date(
+          data.receivedAt
+        ).toLocaleString();
+        successBox.hidden = false;
+        form.reset();
+        urlField.hidden = false;
+        fileField.hidden = true;
+      } catch (err) {
+        showError('Could not reach the server. Check your connection and try again.');
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</Layout>

@@ -1,0 +1,79 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const pageParam = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10);
+const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+const pageSize = 20;
+
+let summary = null;
+let fetchError = null;
+
+try {
+  const res = await fetch(
+    `${Astro.url.origin}/api/feedback/summary?page=${page}&pageSize=${pageSize}`,
+    { headers: { 'accept-encoding': 'gzip' } }
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    fetchError = data?.error?.message ?? 'The aggregated view could not be loaded.';
+  } else {
+    summary = data;
+  }
+} catch {
+  fetchError = 'Could not reach the server to load the aggregated view.';
+}
+---
+
+<Layout title="Aggregated view" active="summary">
+  <h1>Aggregated view</h1>
+  <p>
+    The most common questions and requests across every feedback submission,
+    sorted by how often they show up.
+  </p>
+
+  {fetchError && (
+    <div class="state-message is-error" role="alert">
+      {fetchError} Try reloading the page, or check the health endpoint at
+      <code>/healthz</code>.
+    </div>
+  )}
+
+  {summary && summary.items.length === 0 && (
+    <div class="state-message">
+      No feedback has been submitted yet. <a href="/">Submit a feedback file</a> to
+      see results here.
+    </div>
+  )}
+
+  {summary && summary.items.length > 0 && (
+    <div>
+      {summary.items.map((item) => (
+        <div class="feedback-group">
+          <div class="group-top">
+            <h3 style="margin: 0;">{item.text}</h3>
+            <span class="count">{item.count} {item.count === 1 ? 'mention' : 'mentions'}</span>
+          </div>
+          <div class="samples">
+            {item.samples.map((sample) => (
+              <p>“{sample}”</p>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div class="pagination">
+        <span>
+          Page {summary.page} of {summary.totalPages} — {summary.totalGroups} distinct {summary.totalGroups === 1 ? 'item' : 'items'}
+        </span>
+        <div class="controls">
+          {summary.page > 1 && (
+            <a class="button-secondary button" href={`/summary?page=${summary.page - 1}`}>Previous</a>
+          )}
+          {summary.page < summary.totalPages && (
+            <a class="button-secondary button" href={`/summary?page=${summary.page + 1}`}>Next</a>
+          )}
+        </div>
+      </div>
+    </div>
+  )}
+</Layout>
